@@ -1,0 +1,124 @@
+---
+- name: OpenVPN
+  hosts: pxeserver
+  become: true
+  vars:
+    dev_mode: tap
+  tasks:
+
+  - name: Stop ufw
+    ansible.builtin.systemd_service:
+      name: ufw
+      state: stopped
+      enabled: false
+
+  - name: install dnsmasq and apache2
+    apt:
+      name: 
+        - dnsmasq
+        - apache2
+      state: present
+      update_cache: true
+
+  - name: copy systemd unit
+    ansible.builtin.copy:
+      src: pxe.conf
+      dest: /etc/dnsmasq.d/pxe.conf
+      owner: root
+      group: root
+      mode: "0644"
+    notify:
+      - Reload dnsmasq
+
+  - name: Create directory for tftp
+    ansible.builtin.file:
+      path: /srv/tftp
+      state: directory
+      mode: '0755'
+
+  - name: Download file into directory
+    ansible.builtin.get_url:
+      url: http://cdimage.ubuntu.com/ubuntu-server/noble/daily-live/current/noble-netboot-amd64.tar.gz
+      dest: /root/noble-netboot-amd64.tar.gz
+      mode: '0644'
+      force: false
+
+  - name: unpack nework install ubuntu
+    ansible.builtin.command:
+      cmd: tar -xzvf /root/noble-netboot-amd64.tar.gz -C /srv/tftp
+      creates: /srv/tftp/amd64
+
+
+  - name: Create directory for image
+    ansible.builtin.file:
+      path: /srv/images
+      state: directory
+      mode: '0755'
+
+
+  - name: Create directory for ks
+    ansible.builtin.file:
+      path: /srv/ks
+      state: directory
+      mode: '0755'
+
+
+  - name: Create file metadata
+    ansible.builtin.file:
+      path: /srv/ks/meta-data
+      state: touch
+      mode: '0644'    
+
+
+  - name: Download file into directory
+    ansible.builtin.get_url:
+      url: https://cdimage.ubuntu.com/ubuntu-server/noble/daily-live/current/noble-live-server-amd64.iso
+      dest: /srv/images
+      mode: '0644'
+
+  
+  - name: copy ks-server.conf
+    ansible.builtin.copy:
+      src: ks-server.conf
+      dest: /etc/apache2/sites-available/ks-server.conf
+      owner: root
+      group: root
+      mode: "0644"
+
+  - name: copy default
+    ansible.builtin.copy:
+      src: default
+      dest: /srv/tftp/amd64/pxelinux.cfg/default
+      owner: root
+      group: root
+      mode: "0644"
+    notify:
+      - Reload apache2
+  
+  - name: copy user-data
+    ansible.builtin.copy:
+      src: user-data
+      dest: /srv/ks/user-data
+      owner: root
+      group: root
+      mode: "0644"
+    notify:
+      - Reload apache2
+      - Reload dnsmasq   
+
+
+  - name: enable ks-server.conf
+    ansible.builtin.command:
+      cmd: sudo a2ensite ks-server.conf
+
+
+  handlers:
+    - name: Reload dnsmasq
+      ansible.builtin.systemd_service:
+        name: dnsmasq.service
+        state: restarted
+  
+    - name: Reload apache2
+      ansible.builtin.systemd_service:
+        name: apache2.service
+        state: restarted 

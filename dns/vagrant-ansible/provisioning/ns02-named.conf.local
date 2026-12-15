@@ -1,0 +1,45 @@
+//
+// Do any local configuration here
+//
+
+// Consider adding the 1918 zones here, if they are not used in your
+// organization
+//include "/etc/bind/zones.rfc1918";
+
+include "/etc/bind/client01-zone.key";
+include "/etc/bind/client02-zone.key";
+
+acl "client01" {192.168.50.15/32; }; 
+acl "client02" {192.168.50.16/32; }; 
+
+view "client01" {
+    match-clients { "client01"; };
+
+    
+    zone "dns.lab" {
+        type slave;
+        file "/var/lib/bind/db.dns.lab01.slave";
+        masters { 192.168.50.10 key "client01-zone.key"; }; 
+
+        transfer-source 192.168.50.11; 
+    };
+
+    zone "newdns.lab" { 
+        type slave; 
+        file "/var/lib/bind/db.newdns.lab.slave";
+        masters { 192.168.50.10 key "client01-zone.key"; }; 
+        transfer-source 192.168.50.11; 
+    };  
+};
+
+
+
+view "client02" {
+    match-clients { "client02"; };    
+    zone "dns.lab" {
+        type slave;
+        file "/var/lib/bind/db.dns.lab02.slave";
+        masters { 192.168.50.10 key "client02-zone.key"; };
+        transfer-source 192.168.50.11; 
+    };
+};

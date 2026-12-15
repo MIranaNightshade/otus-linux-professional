@@ -1,0 +1,105 @@
+---
+- hosts:
+    - ns01
+    - ns02
+  become: yes
+  tasks:
+    - name: install packages
+      ansible.builtin.apt:
+        name:
+          - bind9
+          - bind9-utils
+          - ntp
+        state: present
+        update_cache: yes
+
+      
+    - name: start and enable ntp
+      service: 
+        name: ntp
+        state: started
+        enabled: true
+
+    - name: copy named.conf.options for servers
+      ansible.builtin.template:
+        src: named.conf.options.j2
+        dest: /etc/bind/named.conf.options
+        owner: root
+        group: root
+        mode: 0644
+      notify: Restart bind9
+
+    - name: copy zone keys for servers
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: /etc/bind/
+        owner: root
+        group: bind
+        mode: '0640'
+      loop:
+        - client01-zone.key
+        - client02-zone.key
+      notify: Restart bind9
+
+    - name: copy named.conf.local
+      ansible.builtin.copy:
+        src: "{{ ansible_hostname }}-named.conf.local"
+        dest: /etc/bind/named.conf.local
+        owner: root
+        group: bind
+        mode: '0644'
+      notify: Restart bind9
+
+    
+    - name: copy resolve.conf for server
+      ansible.builtin.template:
+        src: server-resolve.conf.j2
+        dest: /etc/resolv.conf
+        owner: root
+        group: root
+        mode: 0644
+    
+    - name: copy named.conf
+      ansible.builtin.copy:
+        src: named.conf
+        dest: /etc/bind/
+        owner: root
+        group: bind
+        mode: '0644'
+      notify: Restart bind9
+
+
+    - name: copy zones
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: /etc/bind/
+        owner: root
+        group: bind
+        mode: '0640'
+      notify: Restart bind9  
+      loop:
+        - db.dns.lab.01
+        - db.dns.lab.02
+        - db.newdns.lab
+      when: ansible_hostname == 'ns01'
+   
+  handlers:
+    - name: Restart bind9
+      ansible.builtin.systemd_service:
+        name: bind9
+        state: restarted   
+
+- hosts:
+    - client
+    - client2
+  become: yes
+  tasks:
+    - name: copy resolve.conf for client
+      ansible.builtin.copy:
+        src: client-resolve.conf
+        dest: /etc/resolv.conf
+        owner: root
+        group: root
+        mode: 0644
+
+       

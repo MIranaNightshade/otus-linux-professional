@@ -44,3 +44,4 @@ yum install freeipa-client
 
 echo -e "yes\nyes" | ipa-client-install --mkhomedir --domain=OTUS.LAN --server=ipa.otus.lan --no-ntp -p admin -w otusadmin
 
+!!! На клиенте и сервере обязательно настроить NTP для стабильнойработы

@@ -18,7 +18,7 @@ vi /etc/hosts
 
 **Установим FreeIPA сервер:** 
 
-1. Установим модуль DL1: yum install -y @idm:DL1
+1. Установим модуль DL1: yum install -y @idm:DL1 *В последних версиях red hat like дистрибутивов этот модуль ставить не нужно
 2. Установим FreeIPA-сервер: yum install -y ipa-server
 3. Запустим скрипт установки: ipa-server-install
 
@@ -28,4 +28,19 @@ vi /etc/hosts
 *IP address(es): 192.168.57.10*
 *Domain name:    otus.lan*
 *Realm name:     OTUS.LAN*
+
+web интерфейс будет доступен по адресу https://ipa.otus.lan
+
+![web](https://github.com/MIranaNightshade/otus-linux-professional/blob/main/LDAP/png/freeipa.png)
+
+**Настройка клиента**
+
+устанавливаем клиентскую часть:
+
+yum install freeipa-client
+
+
+Добавим хост к серверу:
+
+echo -e "yes\nyes" | ipa-client-install --mkhomedir --domain=OTUS.LAN --server=ipa.otus.lan --no-ntp -p admin -w otusadmin
 

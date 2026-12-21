@@ -1,0 +1,80 @@
+---
+- name: настройка freeipa server
+  hosts: all
+  become: true
+
+  tasks:
+    - name: install softs on Almalinux
+      yum:
+        name:
+          - vim
+          - chrony
+        state: present
+
+    - name: disable SElinux
+      selinux:
+        state: disabled
+  
+    - name: disable SElinux now
+      shell: setenforce 0
+
+    - name: Set up timezone
+      timezone:
+        name: "Europe/Moscow"
+
+    - name: enable chrony
+      service:
+        name: chronyd
+        state: restarted
+        enabled: true
+
+    - name: change /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "192.168.57.10 ipa.otus.lan ipa"
+        insertafter: EOF
+        state: present    
+    
+
+     # Настройка сервера
+
+    - name: install module ipa-server
+      yum:
+        name:
+          - ipa-server
+        state: present
+        update_cache: true
+      when: inventory_hostname in groups['server']
+
+    - name: Run ipa-server-install
+      ansible.builtin.command:
+        cmd: >
+          ipa-server-install
+          --unattended
+          --hostname=ipa.otus.lan
+          -n otus.lan
+          -r OTUS.LAN
+          -p otusmanag 
+          -a otusadmin
+      args:
+        creates: /etc/ipa/default.conf
+      when: inventory_hostname in groups['server']
+
+
+
+
+    # Настройка клиента
+    
+    - name: install module ipa-client
+      yum:
+        name:
+          - freeipa-client
+        state: present
+        update_cache: true
+      when: inventory_hostname in groups['clients']
+    
+    - name: add host to ipa-server
+      shell: echo -e "yes\nyes" | ipa-client-install --mkhomedir --domain=OTUS.LAN --server=ipa.otus.lan --no-ntp -p admin -w otusadmin
+      when: inventory_hostname in groups['clients']
+      args:
+        creates: /etc/ipa/default.conf
